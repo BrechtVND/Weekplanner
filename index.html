@@ -116,6 +116,13 @@ input[type=color]{width:38px;height:38px;border:1px solid var(--line);border-rad
 .nt textarea{min-height:120px}
 .nt .ft{display:flex;justify-content:space-between;align-items:center;font-size:.78rem;color:var(--muted);margin-top:6px}
 .empty{color:var(--muted);font-size:.9rem;margin:4px 0}
+.chp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--solid);border:1px solid var(--line);border-left:6px solid var(--line);margin-bottom:6px}
+.chp.s1{border-left-color:#f59e0b}.chp.s2{border-left-color:#10b981;background:color-mix(in srgb,#10b981 9%,var(--solid))}
+.chp .cn{flex:1;font-weight:600;min-width:140px}.chp.s2 .cn{opacity:.75}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:transparent;color:var(--muted);border-radius:0;padding:6px 11px;font-size:.8rem;font-weight:600}
+.seg button.on{background:var(--accent);color:var(--accent-t)}
+.chp.s1 .seg button.on{background:#f59e0b;color:#1b1b2f}.chp.s2 .seg button.on{background:#10b981;color:#fff}
 .drop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px;border:2px dashed var(--line);border-radius:14px;margin-bottom:10px;transition:.15s}
 .drop.ov{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}
 .fbtn{display:inline-block;padding:9px 16px;border-radius:12px;background:var(--c);color:#fff;font-weight:600;cursor:pointer}
@@ -159,7 +166,7 @@ input[type=color]{width:38px;height:38px;border:1px solid var(--line);border-rad
 </section>
 
 <section id="notes" hidden>
-  <input type="search" id="nq" class="nq" placeholder="🔍 Zoek in je notities en links…" aria-label="Zoeken">
+  <input type="search" id="nq" class="nq" placeholder="🔍 Zoek in je hoofdstukken, notities en links…" aria-label="Zoeken">
   <div class="nres" id="nres"></div>
   <div class="chips" id="nchips"></div>
   <div id="nbody"></div>
@@ -273,7 +280,7 @@ function renderPlan(st){
   var h='<div class="card hero"><div class="meta"><div><div class="eyebrow">Deze week · week '+(ci+1)+' van '+L+'</div><h2>'+fmt(now)+' – '+fmt(addDays(now,6))+'</h2></div><span class="chip">⏳ nog '+left+(left===1?" dag":" dagen")+'</span></div><div class="tiles">';
   cur.forEach(function(s){
     var d=st.done[wkey+"|"+s.id];
-    h+='<button class="tile'+(d?" done":"")+'" data-id="'+esc(s.id)+'" style="--c:'+col(s.c)+'" aria-pressed="'+(d?"true":"false")+'"><span class="tn">'+esc(s.n)+'</span><span class="row2"><span class="sp">'+s.sp+' SP</span><span class="chk">'+(d?"✓":"")+'</span></span></button>';
+    h+='<button class="tile'+(d?" done":"")+'" data-id="'+esc(s.id)+'" style="--c:'+col(s.c)+'" aria-pressed="'+(d?"true":"false")+'"><span class="tn">'+esc(s.n)+'</span><span class="row2"><span class="sp">'+s.sp+' SP'+chapTxt(s.id)+'</span><span class="chk">'+(d?"✓":"")+'</span></span></button>';
   });
   h+='</div><div class="bar"><b style="width:'+pct+'%"></b></div><div class="bl"><span>'+doneSP+' van '+total+' SP afgerond</span><span>'+pct+'%</span></div>';
   if(pct===100)h+='<div class="party">🎉 Alles klaar voor deze week!</div>';
@@ -368,6 +375,7 @@ $("edSave").onclick=function(){
 /* notities */
 var NV={sid:null,q:""};
 function nd(id){var n=state.notes=state.notes||{};return n[id]||(n[id]={sum:"",tasks:[],terms:[],notes:[]})}
+function chapTxt(id){var c=nd(id).chapters||[];return c.length?" · 📖 "+c.filter(x=>x.s===2).length+"/"+c.length:""}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
 function setTab(v){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.getAttribute("data-v")===v));
@@ -382,10 +390,11 @@ function curIds(){
 function renderNotes(){
   var st=state,ids=curIds(),m=byId(st);
   if(!NV.sid||!m[NV.sid])NV.sid=ids[0];
-  $("nchips").innerHTML=st.subjects.map(s=>{var o=nd(s.id).notes.length;
+  $("nchips").innerHTML=st.subjects.map(s=>{var cc=nd(s.id).chapters||[],o=cc.length?Math.round(cc.filter(x=>x.s===2).length/cc.length*100)+"%":0;
     return'<button class="chip'+(s.id===NV.sid?" on":"")+'" data-s="'+esc(s.id)+'" style="--c:'+col(s.c)+'">'+esc(s.n)+(ids.indexOf(s.id)>=0?"<i>●</i>":"")+(o?"<em>"+o+"</em>":"")+"</button>"}).join("");
-  var s=m[NV.sid],d=nd(s.id);
-  var h='<div class="nw" style="--c:'+col(s.c)+'"><div class="nh"><div><div class="eyebrow">'+s.sp+" SP"+(ids.indexOf(s.id)>=0?" · deze week":"")+"</div><h2>"+esc(s.n)+'</h2></div><div class="nst"><span>'+d.notes.length+" notities</span><span>"+(d.links||[]).length+" links</span></div></div>";
+  var s=m[NV.sid],d=nd(s.id);d.chapters=d.chapters||[];var ch=d.chapters,ok=ch.filter(c=>c.s===2).length,pct=ch.length?Math.round(ok/ch.length*100):0;
+  var h='<div class="nw" style="--c:'+col(s.c)+'"><div class="nh"><div><div class="eyebrow">'+s.sp+" SP"+(ids.indexOf(s.id)>=0?" · deze week":"")+"</div><h2>"+esc(s.n)+'</h2></div><div class="nst"><span>'+d.notes.length+" notities</span><span>"+ok+"/"+ch.length+" hoofdstukken beheerst</span></div></div>";
+  h+='<div class="ns"><h3>📖 Hoofdstukken</h3>'+(ch.length?'<div class="bar"><b style="width:'+pct+'%"></b></div><div class="bl"><span>'+ok+' van '+ch.length+' beheerst</span><span>'+pct+'%</span></div>':'')+'<div style="margin-top:12px">'+(ch.length?ch.map(c=>'<div class="chp s'+c.s+'"><span class="cn">'+esc(c.t)+'</span><span class="seg">'+["Nog niet","Bezig","Beheerst"].map((l,k)=>'<button data-a="cs" data-i="'+c.id+'" data-v="'+k+'" class="'+(c.s===k?"on":"")+'">'+l+"</button>").join("")+'</span><button class="x" data-a="dc" data-i="'+c.id+'" title="Verwijderen">✕</button></div>').join(""):'<p class="empty">Nog geen hoofdstukken. Voeg het eerste toe.</p>')+'</div><div class="add"><input type="text" id="cT" placeholder="Nieuw hoofdstuk, bv. Hoofdstuk 1: Inleiding"><button class="sm" data-a="ac">+ Hoofdstuk</button></div></div>';
   h+='<div class="ns"><h3>📎 Bestanden &amp; links</h3><div class="drop" id="drop"><label class="fbtn">+ Bestand kiezen<input type="file" id="fin" multiple hidden></label><span class="note">of sleep bestanden hierheen: Word, PDF, PowerPoint, Excel, afbeeldingen…</span></div><div id="fl"><p class="empty">Bestanden laden…</p></div><p class="note" style="margin:6px 0 0">Bestanden blijven op dit apparaat. Word-bestanden worden gedownload en openen dan in Word. Wil je iets op elk apparaat? Voeg dan hieronder een link naar OneDrive of Google Drive toe.</p><div class="fh">Links</div>'+((d.links||[]).length?d.links.map(l=>'<div class="fi"><span class="ic">🔗</span><a class="fn" href="'+esc(l.u)+'" target="_blank" rel="noopener noreferrer">'+esc(l.t)+'</a><button class="x" data-a="dl" data-i="'+l.id+'" title="Verwijderen">✕</button></div>').join(""):'<p class="empty">Nog geen links.</p>')+'<div class="add"><input type="text" id="lT" placeholder="Naam van de link"><input type="text" id="lU" placeholder="https://…"><button class="sm" data-a="al">+ Link</button></div></div>';
   h+='<div class="ns"><h3>📝 Notities</h3><button class="sm" data-a="an">+ Nieuwe notitie</button><div style="margin-top:12px">'+(d.notes.length?d.notes.map(x=>'<div class="nt"><input class="ti" type="text" data-k="note" data-f="t" data-i="'+x.id+'" value="'+esc(x.t)+'" placeholder="Titel"><textarea data-k="note" data-f="b" data-i="'+x.id+'" placeholder="Schrijf hier je notitie…">'+esc(x.b)+'</textarea><div class="ft"><span>'+fmt(parse(x.ts))+'</span><button class="x" data-a="dn" data-i="'+x.id+'">🗑 Verwijderen</button></div></div>').join(""):'<p class="empty">Nog geen notities.</p>')+"</div></div></div>";
   $("nbody").innerHTML=h;bindFiles();
@@ -441,7 +450,11 @@ $("nbody").addEventListener("click",e=>{
   if(a==="of"){openFile(i);return}
   if(a==="df"){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Zeker?";return}delFile(i);return}
   d.links=d.links||[];
-  if(a==="al"){var u=$("lU").value.trim();if(!u)return;if(!/^https?:\/\//i.test(u))u="https://"+u;
+  d.chapters=d.chapters||[];
+  if(a==="ac"){var ct=$("cT").value.trim();if(!ct)return;d.chapters.push({id:uid(),t:ct,s:0});f="cT"}
+  else if(a==="cs"){var cx=d.chapters.find(y=>y.id===i);if(cx)cx.s=+b.getAttribute("data-v")}
+  else if(a==="dc"){if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Zeker?";return}d.chapters=d.chapters.filter(y=>y.id!==i)}
+  else if(a==="al"){var u=$("lU").value.trim();if(!u)return;if(!/^https?:\/\//i.test(u))u="https://"+u;
     try{var uo=new URL(u);if(!/^https?:$/.test(uo.protocol))return;d.links.push({id:uid(),t:$("lT").value.trim()||uo.hostname,u:uo.href});f="lU"}
     catch(er){$("lU").style.borderColor="var(--danger)";return}}
   else if(a==="dl")d.links=d.links.filter(y=>y.id!==i);
@@ -457,6 +470,7 @@ $("nq").oninput=function(){
     var d=nd(s.id),add=l=>r.push('<button data-s="'+esc(s.id)+'"><span class="pill" style="--c:'+col(s.c)+'">'+esc(s.n)+"</span>"+esc(l)+"</button>");
     d.notes.forEach(x=>{if((x.t+" "+x.b).toLowerCase().includes(q))add("📝 "+(x.t||"(zonder titel)"))});
     (d.links||[]).forEach(x=>{if(x.t.toLowerCase().includes(q))add("🔗 "+x.t)});
+    (d.chapters||[]).forEach(x=>{if(x.t.toLowerCase().includes(q))add("📖 "+x.t)});
   });
   $("nres").innerHTML=q?(r.length?r.slice(0,12).join(""):'<p class="empty">Niets gevonden.</p>'):"";
 };
